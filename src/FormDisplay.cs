@@ -897,7 +897,7 @@ namespace gInk
                     dest = Environment.ExpandEnvironmentVariables(dest);
 
                 ImageFormat ifo=null;
-                switch(System.IO.Path.GetExtension(dest).ToLower())
+                switch(System.IO.Path.GetExtension(dest).ToLowerInvariant())
                 {
                     case ".png": ifo = ImageFormat.Png;break;
                     case ".jpg":

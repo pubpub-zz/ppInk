@@ -17,6 +17,12 @@ namespace gInk
         public static HttpListener http;
         public static Root Root;
         Task listenTask=null;
+
+        private static bool TryParseIntInvariant(string value, out int result)
+        {
+            return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out result);
+        }
+
         public APIRest(Root root)
         {
             Root = root;
@@ -45,7 +51,7 @@ namespace gInk
             try
             {
                 string a = addr;
-                if (!a.EndsWith("/"))
+                if (!a.EndsWith("/", StringComparison.Ordinal))
                     a += "/";
                 http.Prefixes.Add(a);
                 return Start();                
@@ -114,7 +120,7 @@ namespace gInk
             Dictionary<string,string> ParseQuery(string query)
             {
                 Dictionary<string, string> lst = new Dictionary<string, string>();
-                if (!query.StartsWith("?"))
+                if (!query.StartsWith("?", StringComparison.Ordinal))
                     return lst;
                 string[] r;
                 foreach(string s in query.Substring(1).Split('&'))
@@ -166,7 +172,7 @@ namespace gInk
                         string s;
                         if (query.TryGetValue("S", out s))
                         {
-                            s = s.ToLower();
+                            s = s.ToLowerInvariant();
                             if (s == "true")
                                 Root.StartInk();
                             else if (s == "false")
@@ -195,7 +201,7 @@ namespace gInk
                             resp.StatusCode = 409;
                             ret = "!!!!! Not in Inking mode";
                         }
-                        else if (query.TryGetValue("P", out s) && int.TryParse(s, out i) && -1 <= i && i <= 9)
+                        else if (query.TryGetValue("P", out s) && TryParseIntInvariant(s, out i) && -1 <= i && i <= 9)
                         {
                             if (i == -1)
                                 i = Root.CurrentPen;
@@ -205,16 +211,16 @@ namespace gInk
                             }
                             if (query.ContainsKey("R"))
                             {
-                                if (query.TryGetValue("R", out s) && int.TryParse(s, out r) && 0 <= r && r <= 255 &&
-                                    query.TryGetValue("G", out s) && int.TryParse(s, out g) && 0 <= g && g <= 255 &&
-                                    query.TryGetValue("B", out s) && int.TryParse(s, out b) && 0 <= b && b <= 255)
+                                if (query.TryGetValue("R", out s) && TryParseIntInvariant(s, out r) && 0 <= r && r <= 255 &&
+                                    query.TryGetValue("G", out s) && TryParseIntInvariant(s, out g) && 0 <= g && g <= 255 &&
+                                    query.TryGetValue("B", out s) && TryParseIntInvariant(s, out b) && 0 <= b && b <= 255)
                                     Root.PenAttr[i].Color = Color.FromArgb(r, g, b);
                                 else
                                     resp.StatusCode = 400;
                             }
                             if (query.ContainsKey("T"))
                             {
-                                if (query.TryGetValue("T", out s) && byte.TryParse(s, out t) && 0 <= t && t <= 255)
+                                if (query.TryGetValue("T", out s) && byte.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out t) && 0 <= t && t <= 255)
                                     Root.PenAttr[i].Transparency = t;
                                 else
                                     resp.StatusCode = 400;
@@ -245,7 +251,7 @@ namespace gInk
                                 try
                                 {
                                     ds = Root.LineStyleFromString(ff);
-                                    if ((ds != DashStyle.Custom) && (ds.ToString().ToUpper() != ff.ToUpper()))
+                                    if ((ds != DashStyle.Custom) && (ds.ToString().ToUpperInvariant() != ff.ToUpperInvariant()))
                                         resp.StatusCode = 400;
                                     else if (ds == DashStyle.Custom)
                                     {
@@ -286,7 +292,7 @@ namespace gInk
                                 else if (f <= 0)
                                     ff = "false";
                                 else
-                                    ff = f.ToString();
+                                    ff = f.ToString(CultureInfo.InvariantCulture);
                             }
                             else
                                 ff = "false";
@@ -311,7 +317,7 @@ namespace gInk
                             resp.StatusCode = 409;
                             ret = "!!!!! Not in Inking mode";
                         }
-                        else if (query.TryGetValue("P", out s) && int.TryParse(s, out i) && -1 <= i && i <= 9)
+                        else if (query.TryGetValue("P", out s) && TryParseIntInvariant(s, out i) && -1 <= i && i <= 9)
                         {
                             if (i == -1)
                                 i = Root.CurrentPen;
@@ -341,7 +347,7 @@ namespace gInk
                                 else if (f <= 0)
                                     ff = "false";
                                 else
-                                    ff = f.ToString();
+                                    ff = f.ToString(CultureInfo.InvariantCulture);
                             }
                             else
                                 ff = "false";
@@ -362,7 +368,7 @@ namespace gInk
                             resp.StatusCode = 409;
                             ret = "!!!!! Not in Inking mode";
                         }
-                        else if (query.TryGetValue("P", out s) && int.TryParse(s, out i) && -1 <= i && i <= 9)
+                        else if (query.TryGetValue("P", out s) && TryParseIntInvariant(s, out i) && -1 <= i && i <= 9)
                         {
                             if (i == -1)
                                 i = Root.CurrentPen;
@@ -390,7 +396,7 @@ namespace gInk
                             resp.StatusCode = 409;
                             ret = "!!!!! Not in Inking mode";
                         }
-                        else if (query.TryGetValue("P", out s) && int.TryParse(s, out i) && 0 <= i && i <= 9)
+                        else if (query.TryGetValue("P", out s) && TryParseIntInvariant(s, out i) && 0 <= i && i <= 9)
                         {
                             Root.SelectPen(i);
                         }
@@ -417,12 +423,12 @@ namespace gInk
                             resp.StatusCode = 409;
                             ret = "!!!!! Not in Inking mode";
                         }
-                        else if (query.TryGetValue("T", out s) && int.TryParse(s, out i))
+                        else if (query.TryGetValue("T", out s) && TryParseIntInvariant(s, out i))
                         {
                             if (i==-4 || i == -3 || i == -2 || i == -1)
                                 Root.SelectPen(i);
                             if ((Root.ToolSelected == Tools.txtLeftAligned || Root.ToolSelected == Tools.txtRightAligned) &&
-                                (query.TryGetValue("F", out s) && int.TryParse(s, out f) && -1 <= f))
+                                (query.TryGetValue("F", out s) && TryParseIntInvariant(s, out f) && -1 <= f))
                             {
                                 if (f > 5)
                                     resp.StatusCode = 400;
@@ -431,18 +437,18 @@ namespace gInk
                             }
                             else if (!query.ContainsKey("F"))
                                 f = Filling.NoFrame;
-                            else if (!(query.TryGetValue("F", out s) && int.TryParse(s, out f) && -1 <= f && f< Filling.Modulo))
+                            else if (!(query.TryGetValue("F", out s) && TryParseIntInvariant(s, out f) && -1 <= f && f< Filling.Modulo))
                                 {
                                     resp.StatusCode = 400;
                                 }
-                            if ((query.TryGetValue("A", out s) && int.TryParse(s, out a)))
+                            if ((query.TryGetValue("A", out s) && TryParseIntInvariant(s, out a)))
                             {
                                 if (a >= 1 && a <= Root.ArrowHead.Count)
                                     Root.CurrentArrow = a-1;
                             }
-                            if (!(query.TryGetValue("W", out s) && int.TryParse(s, out w)))
+                            if (!(query.TryGetValue("W", out s) && TryParseIntInvariant(s, out w)))
                                 w = -1;
-                            if (!(query.TryGetValue("H", out s) && int.TryParse(s, out h)))
+                            if (!(query.TryGetValue("H", out s) && TryParseIntInvariant(s, out h)))
                                 h = -1;
                             if (!(query.TryGetValue("D", out s) && double.TryParse(s.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out dist)))
                                 dist = -1;
@@ -454,7 +460,7 @@ namespace gInk
                                     if (s.Contains('/'))
                                         s = Root.FormCollection.ClipartsDlg.LoadImage(s);
                                     Root.ImageStamp = Root.FormCollection.ClipartsDlg.getClipArtData(s);
-                                    Root.FormCollection.RotatingOnLine = Path.GetFileName(Root.ImageStamp.ImageStamp).StartsWith("~"); //
+                                    Root.FormCollection.RotatingOnLine = Path.GetFileName(Root.ImageStamp.ImageStamp).StartsWith("~", StringComparison.Ordinal); //
 
                                     Root.ImageStamp.Filling = f;
                                     if (w > 0)
@@ -553,7 +559,7 @@ namespace gInk
                             resp.StatusCode = 409;
                             ret = "!!!!! Not in Inking mode";
                         }
-                        else if (query.TryGetValue("D", out s) && int.TryParse(s, out i))
+                        else if (query.TryGetValue("D", out s) && TryParseIntInvariant(s, out i))
                         {
                             Root.FormCollection.PenWidth_Change(i);
                         }
@@ -563,7 +569,7 @@ namespace gInk
                             ret = string.Format("!!!! Error in Query ({0}) - {1} ", req.HttpMethod, req.Url.AbsoluteUri);
                         }
                         if (resp.StatusCode == 200)
-                            ret = " { \"Width\" : " + Root.FormCollection.IC.DefaultDrawingAttributes.Width.ToString() + " }";
+                            ret = " { \"Width\" : " + Root.FormCollection.IC.DefaultDrawingAttributes.Width.ToString(CultureInfo.InvariantCulture) + " }";
                     }
 
 
@@ -596,7 +602,7 @@ namespace gInk
                         }
                         else if (query.TryGetValue("M", out s))
                         {
-                            s = s.ToLower();
+                            s = s.ToLowerInvariant();
                             if (s == "true")
                                 Root.MagneticRadius = Math.Abs(Root.MagneticRadius);
                             else if (s == "false")
@@ -624,7 +630,7 @@ namespace gInk
                         }
                         else if (query.TryGetValue("V", out s))
                         {
-                            s = s.ToLower();
+                            s = s.ToLowerInvariant();
                             if (s == "true")
                                 Root.SetInkVisible(true);
                             else if (s == "false")
@@ -650,7 +656,7 @@ namespace gInk
                         }
                         else if (query.TryGetValue("F", out s))
                         {
-                            s = s.ToLower();
+                            s = s.ToLowerInvariant();
                             if (s == "true")
                                 Root.Dock();
                             else if (s == "false")
@@ -744,7 +750,7 @@ namespace gInk
                         else if (query.TryGetValue("B", out s))
                         {
                             Root.FormCollection.MouseTimeDown = DateTime.Now;
-                            s = s.ToLower();
+                            s = s.ToLowerInvariant();
                             if (s == "tr")//Transparent
                                 Root.BoardSelected = 0;
                             else if (s == "wh")//White
@@ -882,7 +888,7 @@ namespace gInk
                         }
                         else if (query.TryGetValue("Z", out s))
                         {
-                            s = s.ToLower();
+                            s = s.ToLowerInvariant();
                             if (s == "no")//Stop magnify
                                 Root.FormCollection.StopAllZooms();
                             else if (s == "dyn")//dynamic Magnifier
@@ -938,9 +944,9 @@ namespace gInk
                             if(Root.FormCollection.StrokesSelection.Count>0)
                             {
                                 if (c)
-                                    s += "\"Count\" : " + Root.FormCollection.StrokesSelection.Count.ToString() + (l?", ":"");
+                                    s += "\"Count\" : " + Root.FormCollection.StrokesSelection.Count.ToString(CultureInfo.InvariantCulture) + (l?", ":"");
                                 if (l)
-                                    s += "\"TotalLength\" : " + Root.FormCollection.MeasureAllStrokes(Root.FormCollection.StrokesSelection,null,null,true);
+                                    s += "\"TotalLength\" : " + Root.FormCollection.MeasureAllStrokes(Root.FormCollection.StrokesSelection,null,null,true).ToString(CultureInfo.InvariantCulture);
                                 ret = "{\"Type\" : \"Selection\", " + s + " }";
                             }
                             else
@@ -948,7 +954,7 @@ namespace gInk
                                 if (c)
                                     s += "\"Count\" : " + (Root.StrokeHovered != null ? "1" : "0") + (l ? ", " : "");
                                 if (l)
-                                    s += "\"TotalLength\" : " + Root.FormCollection.MeasureAllStrokes(null, null,Root.StrokeHovered, true);
+                                    s += "\"TotalLength\" : " + Root.FormCollection.MeasureAllStrokes(null, null,Root.StrokeHovered, true).ToString(CultureInfo.InvariantCulture);
                                 ret = "{\"Type\" : \"Hovered\", " + s + " }";
                             }
                         }
@@ -966,7 +972,7 @@ namespace gInk
                         }
                         else if (query.TryGetValue("A", out s))
                         {
-                            s = s.ToLower();
+                            s = s.ToLowerInvariant();
                             if (s == "out")//Exit Inking after
                             {
                                 Root.APIRestCloseOnSnap = true;
@@ -1004,7 +1010,7 @@ namespace gInk
                         }
                         else if (query.TryGetValue("A", out s))
                         {
-                            s = s.ToLower();
+                            s = s.ToLowerInvariant();
                             if (s == "true")
                                 Root.APIRestAltPressed = true;
                             else if (s == "false")
@@ -1031,7 +1037,7 @@ namespace gInk
                         }
                         else if (query.TryGetValue("P", out s))
                         {
-                            s = s.ToLower();
+                            s = s.ToLowerInvariant();
                             if (s == "true")
                                 Root.FormCollection.StartStopPickUpColor(1);
                             else if (s == "false")
@@ -1058,7 +1064,7 @@ namespace gInk
                         else if (query.TryGetValue("N", out s))
                         {
                             int delta_page;
-                            if (int.TryParse(s, out delta_page) && Math.Abs(delta_page) <= 1)
+                            if (TryParseIntInvariant(s, out delta_page) && Math.Abs(delta_page) <= 1)
                             {
                                 if (delta_page == -1)
                                     Root.FormCollection.btPagePrev_Click(null, null);

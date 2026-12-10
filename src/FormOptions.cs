@@ -787,7 +787,7 @@ namespace gInk
 			if (result == DialogResult.OK && !string.IsNullOrEmpty(folderBrowserDialog1.SelectedPath))
 			{
 				tbSnapPath.Text = folderBrowserDialog1.SelectedPath.Replace('\\','/');
-                if (!tbSnapPath.Text.EndsWith("/"))
+                if (!tbSnapPath.Text.EndsWith("/", StringComparison.Ordinal))
                     tbSnapPath.Text += '/';
                 Root.SnapshotBasePath = tbSnapPath.Text;
 			}
@@ -796,7 +796,7 @@ namespace gInk
 		private void tbSnapPath_ModifiedChanged(object sender, EventArgs e)
 		{
             tbSnapPath.Text = folderBrowserDialog1.SelectedPath.Replace('\\', '/');
-            if (!tbSnapPath.Text.EndsWith("/"))
+            if (!tbSnapPath.Text.EndsWith("/", StringComparison.Ordinal))
                 tbSnapPath.Text += '/';
             Root.SnapshotBasePath = tbSnapPath.Text;
 		}

@@ -351,6 +351,7 @@ namespace gInk
         {
             //
             LoadLocalStream(new StreamReader(new MemoryStream(Encoding.UTF8.GetBytes(Properties.Resources.en_us))));
+            CurrentLanguageFile = "en-us";
                         
             string filename = "./lang/" + loname + ".txt";
 
@@ -406,7 +407,7 @@ namespace gInk
 					if (sName.StartsWith("ButtonNamePen"))
 					{
 						int penid = 0;
-						if (int.TryParse(sName.Substring(13), out penid))
+                        if (int.TryParse(sName.Substring(13), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out penid))
 						{
 							ButtonNamePen[penid] = sPara;
 						}

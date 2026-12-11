@@ -267,8 +267,8 @@ namespace gInk
                                     string fn1 = Path.GetFileNameWithoutExtension(namesize[0]);
                                     fn1 = fn1.Split('@')[1];
                                     string[] lst = fn1.Split('.');
-                                    int dx = int.Parse(lst[0]);
-                                    int dy = int.Parse(lst[1]);
+                                    int dx = int.Parse(lst[0], NumberStyles.Integer, CultureInfo.InvariantCulture);
+                                    int dy = int.Parse(lst[1], NumberStyles.Integer, CultureInfo.InvariantCulture);
                                     hotSpot[0] = dx;
                                     hotSpot[1] = dy;
                                 }
@@ -1326,7 +1326,7 @@ namespace gInk
             IC.Ink.Strokes.Clear();
             IC.Enabled = true;
 
-            LastTickTime = DateTime.Parse("1987-01-01");
+            LastTickTime = DateTime.ParseExact("1987-01-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
             tiSlide.Enabled = true;
 
             MemoHintDock = Root.Local.ButtonNameDock + " (" + Root.Hotkey_DockUndock.ToString() + ")";
@@ -1895,8 +1895,8 @@ namespace gInk
                 string fn1 = Path.GetFileNameWithoutExtension(fn);
                 fn1 = fn1.Split('@')[1];
                 string[] lst = fn1.Split('.');
-                int dx = int.Parse(lst[0]);
-                int dy = int.Parse(lst[1]);
+                int dx = int.Parse(lst[0], NumberStyles.Integer, CultureInfo.InvariantCulture);
+                int dy = int.Parse(lst[1], NumberStyles.Integer, CultureInfo.InvariantCulture);
                 dx = (int)(dx * (CursorX - CursorX0) * 1.0 / org_sz.X);
                 dy = (int)(dy * (CursorY - CursorY0) * 1.0 / org_sz.Y);
                 CursorX -= dx;
@@ -1940,7 +1940,7 @@ namespace gInk
             Double d;
             string s = Regex.Match(Path.GetFileNameWithoutExtension(fn), "\\[(.*)\\]$").Groups[1].Value;
             bool l = false;
-            if (s.EndsWith("X", StringComparison.InvariantCultureIgnoreCase))
+            if (s.EndsWith("X", StringComparison.OrdinalIgnoreCase))
             {
                 s = s.Remove(s.Length - 1);
                 l = true;
@@ -2689,7 +2689,7 @@ namespace gInk
                     e.Stroke.ExtendedProperties.Add(Root.IMAGE_W_GUID, (double)Root.ImageStamp.X);
                     e.Stroke.ExtendedProperties.Add(Root.IMAGE_H_GUID, (double)Root.ImageStamp.Y);
                     double angle;
-                    if (Path.GetFileName(Root.ImageStamp.ImageStamp).StartsWith("~"))
+            if (Path.GetFileName(Root.ImageStamp.ImageStamp).StartsWith("~", StringComparison.Ordinal))
                     {
                         angle = 180.0 / Math.PI * Math.Atan2(PatternPoints[1].Y - PatternPoints[0].Y, PatternPoints[1].X - PatternPoints[0].X);
                         if (angle == 0) angle = 1;
@@ -2799,7 +2799,7 @@ namespace gInk
                         PatternLineSteps = 1; // nextStep 
                         PatternImage?.Dispose();
                         PatternImage = new Bitmap(Root.ImageStamp.ImageStamp);
-                        RotatingOnLine = Path.GetFileName(Root.ImageStamp.ImageStamp).StartsWith("~");
+                        RotatingOnLine = Path.GetFileName(Root.ImageStamp.ImageStamp).StartsWith("~", StringComparison.Ordinal);
                         PatternPoints.Clear();
                     }
                 }
@@ -6469,7 +6469,7 @@ namespace gInk
             AllowInteractions(false);
 
             if (rst == DialogResult.Yes)
-                return Int32.Parse((prompt.Tag as Control).Name);
+                return Int32.Parse((prompt.Tag as Control).Name, NumberStyles.Integer, CultureInfo.InvariantCulture);
             else
                 return -1;
         }
@@ -7777,7 +7777,7 @@ namespace gInk
                 foreach (Stroke st in Root.FormCollection.IC.Ink.Strokes)
                 {
                     l = st.GetPoints().Length;
-                    writeUtf("ID = " + st.Id.ToString() + "\nguid(" + l.ToString() + ") =");
+                    writeUtf("ID = " + st.Id.ToString(CultureInfo.InvariantCulture) + "\nguid(" + l.ToString(CultureInfo.InvariantCulture) + ") =");
                     outp = "";
                     foreach(Guid g in st.PacketDescription)
                     {
@@ -7795,25 +7795,25 @@ namespace gInk
                     writeUtf(outp + "\n");*/
                     foreach (int i in st.GetPacketData())
                     {
-                        writeUtf(";" + i.ToString());
+                        writeUtf(";" + i.ToString(CultureInfo.InvariantCulture));
                     }
                     writeUtf("\n");
                     Rectangle r=st.GetBoundingBox();
                     outp = "# boxed in " + r.Location.ToString() + " - " + r.Size.ToString()+"\n";
                     writeUtf(outp);
                     da = st.DrawingAttributes;
-                    writeUtf("DA = Color [A=255, R=" + da.Color.R.ToString() + ", G=" + da.Color.G.ToString() + ", B=" + da.Color.B.ToString() + "] T=" + da.Transparency 
-                             + (da.FitToCurve ? ", Fit, W=" : ", NotFit, W=") + da.Width.ToString() + ", S="+Root.LineStyleToString(da.ExtendedProperties)+"\n");
+                    writeUtf("DA = Color [A=255, R=" + da.Color.R.ToString(CultureInfo.InvariantCulture) + ", G=" + da.Color.G.ToString(CultureInfo.InvariantCulture) + ", B=" + da.Color.B.ToString(CultureInfo.InvariantCulture) + "] T=" + da.Transparency.ToString(CultureInfo.InvariantCulture)
+                             + (da.FitToCurve ? ", Fit, W=" : ", NotFit, W=") + da.Width.ToString(CultureInfo.InvariantCulture) + ", S="+Root.LineStyleToString(da.ExtendedProperties)+"\n");
                     outp = "";
                     foreach (ExtendedProperty pr in st.ExtendedProperties)
                     {
                         //outp += pr.Id.ToString() + " (" + pr.Data.GetType() + ") :" + Encoding.UTF8.GetString(Encoding.Default.GetBytes(pr.Data.ToString())).Replace('\n','\r') + "\n";
                         if(pr.Id == Root.LISTOFPOINTS_GUID)
                         {
-                            outp += pr.Id.ToString() + "%List:" + string.Join(";", StoredPatternPoints[(int)pr.Data])+"\n";                            
+                            outp += pr.Id.ToString() + "%List:" + string.Join(";", StoredPatternPoints[(int)pr.Data].Select(point => string.Format(CultureInfo.InvariantCulture, "{{X={0},Y={1}}}", point.X, point.Y)))+"\n";
                         }
                         else
-                            outp += pr.Id.ToString() + "%" + pr.Data.GetType() + ":" + pr.Data.ToString().Replace("\r", "").Replace('\n', '\a') + "\n";
+                            outp += pr.Id.ToString() + "%" + pr.Data.GetType() + ":" + Convert.ToString(pr.Data, CultureInfo.InvariantCulture).Replace("\r", "").Replace('\n', '\a') + "\n";
                     }
                     outp += "}\n";
                     writeUtf(outp);
@@ -7852,22 +7852,22 @@ namespace gInk
                 string st;
                     
                 st = fileout.ReadLine();
-                if (!st.StartsWith("# ppInk"))
+                if (!st.StartsWith("# ppInk", StringComparison.Ordinal))
                     return;
                 do
                 {
                     st = fileout.ReadLine();
                 }
-                while (st !=null && st.StartsWith("#"));
-                while (st !=null && st.StartsWith("ID"))
+                while (st !=null && st.StartsWith("#", StringComparison.Ordinal));
+                while (st !=null && st.StartsWith("ID", StringComparison.Ordinal))
                 {
                     do
                     {
                         st = fileout.ReadLine();
                     }
-                    while (st.StartsWith("#"));
+                    while (st.StartsWith("#", StringComparison.Ordinal));
                     //                    writeUtf("ID " + st.Id.ToString() + "; guid(" + l.ToString() + ") = ");                    
-                    if (!st.StartsWith("guid"))
+                    if (!st.StartsWith("guid", StringComparison.Ordinal))
                         return;
                     j = st.IndexOf("=");                  
                     TabletPropertyDescriptionCollection td = new TabletPropertyDescriptionCollection();
@@ -7877,9 +7877,9 @@ namespace gInk
                         Guid g = Guid.Parse(sa[0]);
                         TabletPropertyMetrics m = new TabletPropertyMetrics()
                         {
-                            Minimum = int.Parse(sa[1]),
+                            Minimum = int.Parse(sa[1], NumberStyles.Integer, CultureInfo.InvariantCulture),
                             Resolution = float.Parse(sa[2], CultureInfo.InvariantCulture),
-                            Maximum = int.Parse(sa[3]),
+                            Maximum = int.Parse(sa[3], NumberStyles.Integer, CultureInfo.InvariantCulture),
                             Units = TabletPropertyMetricUnitFromString(sa[4])
                         };
                         td.Add(new TabletPropertyDescription(g, m));
@@ -7888,37 +7888,40 @@ namespace gInk
                     {
                         st = fileout.ReadLine();
                     }
-                    while (st.StartsWith("#"));
-                    if(!st.StartsWith(";"))
+                    while (st.StartsWith("#", StringComparison.Ordinal));
+                    if(!st.StartsWith(";", StringComparison.Ordinal))
                         return;
-                    int[] a = Array.ConvertAll(st.Substring(1).Split(';'), int.Parse);
+                    int[] a = Array.ConvertAll(st.Substring(1).Split(';'), value => int.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture));
                     stk = IC.Ink.CreateStroke(a, td);
 
                     do
                     {
                         st = fileout.ReadLine();
                     }
-                    while (st.StartsWith("#"));
+                    while (st.StartsWith("#", StringComparison.Ordinal));
 
-                    if (!st.StartsWith("DA"))
+                    if (!st.StartsWith("DA", StringComparison.Ordinal))
                         return;
                     j = st.IndexOf("R=")+2;
                     l = st.IndexOf(",", j);
-                    int R = int.Parse(st.Substring(j, l - j));
+                    int R = int.Parse(st.Substring(j, l - j), NumberStyles.Integer, CultureInfo.InvariantCulture);
                     j = st.IndexOf("G=") + 2;
                     l = st.IndexOf(",", j);
-                    int G = int.Parse(st.Substring(j, l - j));
+                    int G = int.Parse(st.Substring(j, l - j), NumberStyles.Integer, CultureInfo.InvariantCulture);
                     j = st.IndexOf("B=") + 2;
                     l = st.IndexOf("]", j);
-                    int B = int.Parse(st.Substring(j, l - j));
+                    int B = int.Parse(st.Substring(j, l - j), NumberStyles.Integer, CultureInfo.InvariantCulture);
                     stk.DrawingAttributes.Color = Color.FromArgb(R, G, B);
                     j = st.IndexOf("T=") + 2;
                     l = st.IndexOf(",", j);
-                    stk.DrawingAttributes.Transparency = byte.Parse(st.Substring(j, l - j));
+                    stk.DrawingAttributes.Transparency = byte.Parse(st.Substring(j, l - j), NumberStyles.Integer, CultureInfo.InvariantCulture);
                     stk.DrawingAttributes.FitToCurve = !st.Contains("NotFit");
                     j = st.IndexOf("W=") + 2;
-                    l = st.IndexOf(",", j);
-                    stk.DrawingAttributes.Width = float.Parse(st.Substring(j, l - j), CultureInfo.InvariantCulture);
+                    l = st.IndexOf(", S=", j, StringComparison.Ordinal);
+                    if (l < 0)
+                        return;
+                    string widthValue = st.Substring(j, l - j).Replace(',', '.');
+                    stk.DrawingAttributes.Width = float.Parse(widthValue, NumberStyles.Float, CultureInfo.InvariantCulture);
                     j = st.IndexOf("S=") + 2;
                     if (j > 0)
                     {
@@ -7937,7 +7940,7 @@ namespace gInk
                     {
                         st = fileout.ReadLine();
                     }
-                    while (st.StartsWith("#"));
+                    while (st.StartsWith("#", StringComparison.Ordinal));
                     Guid guid;
                     while(st != "}")
                     {
@@ -7956,7 +7959,7 @@ namespace gInk
                             {
                                 if (s1 == "") continue;
                                 String[] ss1 = s1.Split(',');
-                                pts.Add(new Point(int.Parse(ss1[0]), int.Parse(ss1[1])));
+                                pts.Add(new Point(int.Parse(ss1[0], NumberStyles.Integer, CultureInfo.InvariantCulture), int.Parse(ss1[1], NumberStyles.Integer, CultureInfo.InvariantCulture)));
                             }
                             StoredPatternPoints.Add(pts);
                             obj = StoredPatternPoints.Count-1;
@@ -7966,11 +7969,11 @@ namespace gInk
                             if (st.Contains("Int"))
                                 try
                                 {
-                                    obj = int.Parse(st2);
+                                    obj = int.Parse(st2, NumberStyles.Integer, CultureInfo.InvariantCulture);
                                 }
                                 catch
                                 {
-                                    obj = Int64.Parse(st2); // for Fading...
+                                    obj = Int64.Parse(st2, NumberStyles.Integer, CultureInfo.InvariantCulture); // for Fading...
                                 }
                             else if (st.Contains("Bool"))
                                 obj = bool.Parse(st2);
@@ -7997,7 +8000,7 @@ namespace gInk
                         {
                             st = fileout.ReadLine();
                         }
-                        while (st.StartsWith("#"));
+                        while (st.StartsWith("#", StringComparison.Ordinal));
                     }
                     if (stk.ExtendedProperties.Contains(Root.ARROWSTART_GUID))
                     {
@@ -8024,7 +8027,7 @@ namespace gInk
                     {
                         st = fileout.ReadLine();
                     }
-                    while (st!=null && st.StartsWith("#"));
+                    while (st!=null && st.StartsWith("#", StringComparison.Ordinal));
                 }
             }
             Root.UponAllDrawingUpdate = true;
@@ -8314,8 +8317,8 @@ namespace gInk
             {
                 try
                 {
-                    SaveStrokes(st+"Page"+PageIndex.ToString()+".strokes.txt");
-                    Console.WriteLine("Load "+st + "Page" + PageIndex.ToString() + ".strokes.txt");
+                    SaveStrokes(st+"Page"+PageIndex.ToString(CultureInfo.InvariantCulture)+".strokes.txt");
+                    Console.WriteLine("Load "+st + "Page" + PageIndex.ToString(CultureInfo.InvariantCulture) + ".strokes.txt");
                 }
                 catch (Exception ex)
                 {
@@ -8327,7 +8330,7 @@ namespace gInk
                 btClear_Click(null, null);
                 try
                 {
-                    LoadStrokes(st + "Page" + PageIndex.ToString() + ".strokes.txt");
+                    LoadStrokes(st + "Page" + PageIndex.ToString(CultureInfo.InvariantCulture) + ".strokes.txt");
                 }
                 catch (Exception ex)
                 {
@@ -8353,8 +8356,8 @@ namespace gInk
 
             try
             {
-                SaveStrokes(st + "Page" + PageIndex.ToString() + ".strokes.txt");
-                Console.WriteLine("Load " + st + "Page" + PageIndex.ToString() + ".strokes.txt");
+                SaveStrokes(st + "Page" + PageIndex.ToString(CultureInfo.InvariantCulture) + ".strokes.txt");
+                Console.WriteLine("Load " + st + "Page" + PageIndex.ToString(CultureInfo.InvariantCulture) + ".strokes.txt");
             }
             catch (Exception ex)
             {
@@ -8369,7 +8372,7 @@ namespace gInk
             {
                 try
                 {
-                    LoadStrokes(st + "Page" + PageIndex.ToString() + ".strokes.txt");
+                    LoadStrokes(st + "Page" + PageIndex.ToString(CultureInfo.InvariantCulture) + ".strokes.txt");
                 }
                 catch (Exception ex)
                 {

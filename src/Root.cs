@@ -490,22 +490,22 @@ namespace gInk
         {
             cmd = Environment.ExpandEnvironmentVariables(cmd);
             cmd = cmd.Replace("$FN$", CurrentVideoFileName);
-            cmd = cmd.Replace("$xx$", x.ToString());
-            cmd = cmd.Replace("$yy$", y.ToString());
-            cmd = cmd.Replace("$ww$", w.ToString());
-            cmd = cmd.Replace("$hh$", h.ToString());
-            cmd = cmd.Replace("$nn$", VideoRecordCounter.ToString());
-            cmd = cmd.Replace("$NN$", VideoRecordCounter.ToString("000"));
-            cmd = cmd.Replace("$ii$", IndexRecordCounter.ToString());
-            cmd = cmd.Replace("$II$", IndexRecordCounter.ToString("000"));
+            cmd = cmd.Replace("$xx$", x.ToString(CultureInfo.InvariantCulture));
+            cmd = cmd.Replace("$yy$", y.ToString(CultureInfo.InvariantCulture));
+            cmd = cmd.Replace("$ww$", w.ToString(CultureInfo.InvariantCulture));
+            cmd = cmd.Replace("$hh$", h.ToString(CultureInfo.InvariantCulture));
+            cmd = cmd.Replace("$nn$", VideoRecordCounter.ToString(CultureInfo.InvariantCulture));
+            cmd = cmd.Replace("$NN$", VideoRecordCounter.ToString("000", CultureInfo.InvariantCulture));
+            cmd = cmd.Replace("$ii$", IndexRecordCounter.ToString(CultureInfo.InvariantCulture));
+            cmd = cmd.Replace("$II$", IndexRecordCounter.ToString("000", CultureInfo.InvariantCulture));
             DateTime dt = DateTime.Now;
-            cmd = cmd.Replace("$H$", dt.Hour.ToString("00"));
-            cmd = cmd.Replace("$M$", dt.Minute.ToString("00"));
-            cmd = cmd.Replace("$S$", dt.Second.ToString("00"));
-            cmd = cmd.Replace("$DD$", dt.Day.ToString("00"));
-            cmd = cmd.Replace("$MM$", dt.Month.ToString("00"));
-            cmd = cmd.Replace("$YY$", (dt.Year % 100).ToString("00"));
-            cmd = cmd.Replace("$YYYY$", dt.Year.ToString("00"));
+            cmd = cmd.Replace("$H$", dt.Hour.ToString("00", CultureInfo.InvariantCulture));
+            cmd = cmd.Replace("$M$", dt.Minute.ToString("00", CultureInfo.InvariantCulture));
+            cmd = cmd.Replace("$S$", dt.Second.ToString("00", CultureInfo.InvariantCulture));
+            cmd = cmd.Replace("$DD$", dt.Day.ToString("00", CultureInfo.InvariantCulture));
+            cmd = cmd.Replace("$MM$", dt.Month.ToString("00", CultureInfo.InvariantCulture));
+            cmd = cmd.Replace("$YY$", (dt.Year % 100).ToString("00", CultureInfo.InvariantCulture));
+            cmd = cmd.Replace("$YYYY$", dt.Year.ToString("00", CultureInfo.InvariantCulture));
             return cmd;
         }
 
@@ -533,11 +533,12 @@ namespace gInk
 
             SetDefaultPens();
 			SetDefaultConfig();
-            ReadOptions(Program.RunningFolder + "defaults.ini");
-            ReadOptions(Program.RunningFolder + "config.ini");
-            ReadOptions(Program.RunningFolder + "pensdef.ini");
-            ReadOptions(Program.RunningFolder + "pens.ini");
-			ReadOptions(Program.RunningFolder + "hotkeys.ini");
+            ReadOptions("defaults.ini");
+            ReadOptions("config.ini");
+            ReadOptions("pensdef.ini");
+            ReadOptions("pens.ini");
+            ReadOptions("hotkeys.ini");
+            EnsureArrowDefinitions();
             Hotkey_SnapClose.Parse("Escape");
 
             if (TagFont=="")     // if no options, we apply text parameters
@@ -1022,6 +1023,23 @@ namespace gInk
             AutoSaveStrokesAtExit = true;
 		}
 
+        private void EnsureArrowDefinitions()
+        {
+            if (ArrowHead.Count == 0 && ArrowTail.Count == 0)
+            {
+                ArrowHead.Add("Arw_Arrow1");
+                ArrowTail.Add("Arw_None");
+            }
+
+            while (ArrowHead.Count < ArrowTail.Count)
+                ArrowHead.Add("Arw_Arrow1");
+            while (ArrowTail.Count < ArrowHead.Count)
+                ArrowTail.Add("Arw_None");
+
+            if (CurrentArrow < 0 || CurrentArrow >= ArrowHead.Count)
+                CurrentArrow = 0;
+        }
+
 		public void SetTrayIconColor()
 		{
 			if (WhiteTrayIcon)
@@ -1040,13 +1058,44 @@ namespace gInk
 			}
 		}
 
+        private static bool TryParseConfigInt(string value, out int result)
+        {
+            return Int32.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out result);
+        }
+
+        private static bool TryParseConfigIntArray(string[] values, out int[] result)
+        {
+            result = new int[values.Length];
+            for (int i = 0; i < values.Length; i++)
+            {
+                if (!TryParseConfigInt(values[i], out result[i]))
+                {
+                    result = null;
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool AreColorChannelsInRange(int[] channels)
+        {
+            if (channels == null || channels.Length != 4)
+                return false;
+            for (int i = 0; i < channels.Length; i++)
+                if (channels[i] < 0 || channels[i] > 255)
+                    return false;
+            return true;
+        }
+
         private int GetPenNumber(string sName)
         {
             int penid = -1;
-            string st = sName.Substring(3, 2);
-            if (st.EndsWith("_"))
+            if (string.IsNullOrEmpty(sName) || sName.Length <= 3)
+                return penid;
+            string st = sName.Substring(3, Math.Min(2, sName.Length - 3));
+            if (st.EndsWith("_", StringComparison.Ordinal))
                 st = st.Substring(0, 1);
-            int.TryParse(st, out penid);
+            TryParseConfigInt(st, out penid);
             return penid;
         }
 
@@ -1093,53 +1142,53 @@ namespace gInk
 				{
                     if (FirstLineToBePrinted)
                     {
-                        Console.WriteLine($"1st Line: {sLine} => {sLine.ToUpper()}");
+                        Console.WriteLine($"1st Line: {sLine} => {sLine.ToUpperInvariant()}");
                         FirstLineToBePrinted=false;
                     }
 					sName = sLine.Substring(0, sLine.IndexOf("="));
 					sName = sName.Trim();
-					sName = sName.ToUpper();
+					sName = sName.ToUpperInvariant();
 					sPara = sLine.Substring(sLine.IndexOf("=") + 1);
 					sPara = sPara.Trim();
 
-					if (sName.StartsWith("PEN"))
+					if (sName.StartsWith("PEN", StringComparison.Ordinal))
 					{
 						int penid = GetPenNumber(sName);
-                        if (penid>=0)
+                        if (penid >= 0 && penid < PenAttr.Length && penid < PenEnabled.Length && penid < Hotkey_Pens.Length)
 						{
-							if (sName.EndsWith("_ENABLED"))
+							if (sName.EndsWith("_ENABLED", StringComparison.Ordinal))
 							{
-								if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+								if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
 									PenEnabled[penid] = true;
-								else if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+								else if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
 									PenEnabled[penid] = false;
 							}
 
 							int penc = 0;
-							if (int.TryParse(sPara, out penc))
+                            if (TryParseConfigInt(sPara, out penc))
 							{
-								if (sName.EndsWith("_RED") && penc >= 0 && penc <= 255)
+								if (sName.EndsWith("_RED", StringComparison.Ordinal) && penc >= 0 && penc <= 255)
 								{
 									PenAttr[penid].Color = Color.FromArgb(penc, PenAttr[penid].Color.G, PenAttr[penid].Color.B);
 								}
-								else if (sName.EndsWith("_GREEN") && penc >= 0 && penc <= 255)
+								else if (sName.EndsWith("_GREEN", StringComparison.Ordinal) && penc >= 0 && penc <= 255)
 								{
 									PenAttr[penid].Color = Color.FromArgb(PenAttr[penid].Color.R, penc, PenAttr[penid].Color.B);
 								}
-								else if (sName.EndsWith("_BLUE") && penc >= 0 && penc <= 255)
+								else if (sName.EndsWith("_BLUE", StringComparison.Ordinal) && penc >= 0 && penc <= 255)
 								{
 									PenAttr[penid].Color = Color.FromArgb(PenAttr[penid].Color.R, PenAttr[penid].Color.G, penc);
 								}
-								else if (sName.EndsWith("_ALPHA") && penc >= 0 && penc <= 255)
+								else if (sName.EndsWith("_ALPHA", StringComparison.Ordinal) && penc >= 0 && penc <= 255)
 								{
 									PenAttr[penid].Transparency = (byte)(255 - penc);
 								}
-								else if (sName.EndsWith("_WIDTH") && penc >= 30 && penc <= 3000)
+								else if (sName.EndsWith("_WIDTH", StringComparison.Ordinal) && penc >= 30 && penc <= 3000)
 								{
 									PenAttr[penid].Width = penc;
 								}
                             }
-                            if (sName.EndsWith("_LINESTYLE"))
+                            if (sName.EndsWith("_LINESTYLE", StringComparison.Ordinal))
                             {
                                 DashStyle ds = LineStyleFromString(sPara);
                                 if(ds==DashStyle.Custom)
@@ -1147,12 +1196,12 @@ namespace gInk
                                 else
                                     PenAttr[penid].ExtendedProperties.Add(DASHED_LINE_GUID,ds);
                             }
-                            if (sName.EndsWith("_FADING"))
+                            if (sName.EndsWith("_FADING", StringComparison.Ordinal))
                             {
                                 float k;
-                                if (sPara.ToUpper() == "Y")
+                                if (sPara.ToUpperInvariant() == "Y")
                                     k = TimeBeforeFading;
-                                if (sPara.ToUpper() == "N")
+                                if (sPara.ToUpperInvariant() == "N")
                                     k = -1;
                                 else if (!float.TryParse(sPara.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out k))
                                     k = TimeBeforeFading;
@@ -1160,7 +1209,7 @@ namespace gInk
                                     PenAttr[penid].ExtendedProperties.Add(FADING_PEN, k);
                             }
 
-                            if (sName.EndsWith("_HOTKEY"))
+                            if (sName.EndsWith("_HOTKEY", StringComparison.Ordinal))
 							{
 								Hotkey_Pens[penid].Parse(sPara);
 							}
@@ -1178,9 +1227,9 @@ namespace gInk
                             ChangeLanguage(sPara);
                             break;
                         case "ALT_AS_TEMPORARY_COMMAND":
-                            if (sPara.ToUpper() == "TRUE" || sPara.ToUpper() == "ON")
+                            if (sPara.ToUpperInvariant() == "TRUE" || sPara.ToUpperInvariant() == "ON")
                                 AltAsOneCommand = 2;
-                            else if (int.TryParse(sPara,out tempi))
+                            else if (TryParseConfigInt(sPara, out tempi))
                                 AltAsOneCommand = tempi;
                             else
                                 AltAsOneCommand = 0;
@@ -1320,7 +1369,7 @@ namespace gInk
                             break;
 
                         case "BUTTONCLICK_FOR_LINESTYLE":
-                            if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 ButtonClick_For_LineStyle = true;
                             else
                                 ButtonClick_For_LineStyle = false;
@@ -1338,44 +1387,44 @@ namespace gInk
                             break;
 
                         case "EXTRA_PENS_SET":
-                            PensExtraSet = (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON");
+                            PensExtraSet = (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON");
                             break;
 
                         case "PENS_ON_TWO_LINES":
-                            PensOnTwoLines = (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON");
+                            PensOnTwoLines = (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON");
                             break;
 
                         case "PENWIDTH_DELTA":
-                            if (int.TryParse(sPara, out tempi))
+                            if (TryParseConfigInt(sPara, out tempi))
                             {
                                 PenWidth_Delta=tempi;
                             }
                             break;
                         case "WHITE_TRAY_ICON":
-                            if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 WhiteTrayIcon = true;
                             else
                                 WhiteTrayIcon = false;
                             break;
                         case "HIDE_IN_ALTTAB":
-                            if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 globalRoot.HideInAltTab = true;
                             else
                                 globalRoot.HideInAltTab = false;
                             break;
                         case "SNAPSHOT_PATH":
                             SnapshotBasePath = sPara.Replace('\\','/');
-                            if (!SnapshotBasePath.EndsWith("/"))
+                            if (!SnapshotBasePath.EndsWith("/", StringComparison.Ordinal))
                                 SnapshotBasePath += "/";
                             Environment.SetEnvironmentVariable("PPINK_SNAP_DIR", SnapshotBasePath);
                             break;
                         case "SAVEDSTROKE_PATH":   // only in config; no wri
                             SaveStrokesPath = Environment.ExpandEnvironmentVariables(sPara).Replace('\\', '/');
-                            if (!SaveStrokesPath.EndsWith("/"))
+                            if (!SaveStrokesPath.EndsWith("/", StringComparison.Ordinal))
                                 SaveStrokesPath += "/";
                             break;
                         case "AUTOSAVE_STROKES":
-                            if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 AutoSaveStrokesAtExit = true;
                             else
                                 AutoSaveStrokesAtExit = false;
@@ -1384,19 +1433,19 @@ namespace gInk
                             SnapshotFileTemplate = sPara;
                             break;
                         case "OPEN_INTO_SNAP":
-                            if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 OpenIntoSnapMode = true;
                             else
                                 OpenIntoSnapMode = false;
                             break;
                         case "DRAWING_ICON":
-                            if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+                            if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
                                 ToolsEnabled = false;
                             break;
                         case "FITTOCURVE":
-                            if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+                            if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
                                 FitToCurve = false;
-                            else if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            else if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 FitToCurve = true;
                             break;
                         case "ARROW":           // angle in degrees, len in % of the screen width
@@ -1408,9 +1457,9 @@ namespace gInk
                                 ArrowLen = tempf / 100.0 * System.Windows.SystemParameters.PrimaryScreenWidth;
                             break;
                         case "DEFAULT_ARROW":
-                            if (sPara.ToUpper() == "START")
+                            if (sPara.ToUpperInvariant() == "START")
                                 DefaultArrow_start = true;
-                            if (sPara.ToUpper() == "END")
+                            if (sPara.ToUpperInvariant() == "END")
                                 DefaultArrow_start = false;
                             break;
                         case "TEXT":           // Font(string),italique(boolean),Bold(boolean),size(float) of the text in % of the screen, also defines the size of the
@@ -1419,14 +1468,14 @@ namespace gInk
                                 if (tab.Length != 4) break;
                                 TextFont = tab[0];
                                 string s = tab[1];
-                                if (s.ToUpper() == "FALSE" || s == "0" || s.ToUpper() == "OFF")
+                                if (s.ToUpperInvariant() == "FALSE" || s == "0" || s.ToUpperInvariant() == "OFF")
                                     TextItalic = false;
-                                else if (s.ToUpper() == "TRUE" || s == "1" || s.ToUpper() == "ON")
+                                else if (s.ToUpperInvariant() == "TRUE" || s == "1" || s.ToUpperInvariant() == "ON")
                                     TextItalic = true;
                                 s = tab[2];
-                                if (s.ToUpper() == "FALSE" || s == "0" || s.ToUpper() == "OFF")
+                                if (s.ToUpperInvariant() == "FALSE" || s == "0" || s.ToUpperInvariant() == "OFF")
                                     TextBold = false;
-                                else if (s.ToUpper() == "TRUE" || s == "1" || s.ToUpper() == "ON")
+                                else if (s.ToUpperInvariant() == "TRUE" || s == "1" || s.ToUpperInvariant() == "ON")
                                     TextBold = true;
                                 if (float.TryParse(tab[3], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out tempf))
                                     TextSize = (int)(tempf / 100.0 * System.Windows.SystemParameters.PrimaryScreenWidth);
@@ -1434,14 +1483,18 @@ namespace gInk
                             break;
                         case "TEXTDIALOG_OPACITY":
                             TextDlgHiddenOpacity = -1.0;
-                            if (double.TryParse(sPara, out TextDlgHiddenOpacity) || TextDlgHiddenOpacity < 0 || TextDlgHiddenOpacity > 1.0)
-                                TextDlgHiddenOpacity = 1.0;
+                            double parsedOpacity;
+                            if (double.TryParse(sPara, NumberStyles.Float, CultureInfo.InvariantCulture, out parsedOpacity) &&
+                                !double.IsNaN(parsedOpacity) && !double.IsInfinity(parsedOpacity) &&
+                                parsedOpacity >= 0 && parsedOpacity <= 1.0)
+                                TextDlgHiddenOpacity = parsedOpacity;
                             break;
                         case "TEXTDIALOG_MODIFY_VISIBLE":
-                            TextDlgHiddenModify = (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF");
+                            TextDlgHiddenModify = (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF");
                             break;
                         case "TEXT_BACKGROUND":
-                            int.TryParse(sPara, out TextBackground);
+                            if (!TryParseConfigInt(sPara, out TextBackground))
+                                TextBackground = 0;
                             if (TextBackground < 0 || TextBackground > 5)
                                 TextBackground = 0;
                             break;
@@ -1473,14 +1526,14 @@ namespace gInk
                                 if (tab.Length != 4) break;
                                 TagFont = tab[0];
                                 string s = tab[1];
-                                if (s.ToUpper() == "FALSE" || s == "0" || s.ToUpper() == "OFF")
+                                if (s.ToUpperInvariant() == "FALSE" || s == "0" || s.ToUpperInvariant() == "OFF")
                                     TagItalic = false;
-                                else if (s.ToUpper() == "TRUE" || s == "1" || s.ToUpper() == "ON")
+                                else if (s.ToUpperInvariant() == "TRUE" || s == "1" || s.ToUpperInvariant() == "ON")
                                     TagItalic = true;
                                 s = tab[2];
-                                if (s.ToUpper() == "FALSE" || s == "0" || s.ToUpper() == "OFF")
+                                if (s.ToUpperInvariant() == "FALSE" || s == "0" || s.ToUpperInvariant() == "OFF")
                                     TagBold = false;
-                                else if (s.ToUpper() == "TRUE" || s == "1" || s.ToUpper() == "ON")
+                                else if (s.ToUpperInvariant() == "TRUE" || s == "1" || s.ToUpperInvariant() == "ON")
                                     TagBold = true;
                                 if (float.TryParse(tab[3], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out tempf))
                                     TagSize = (int)(tempf / 100.0 * System.Windows.SystemParameters.PrimaryScreenWidth);
@@ -1493,9 +1546,9 @@ namespace gInk
                             TagFormattingList = sPara.Split(';');
                             break;
                         case "MAGNET":
-                            if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+                            if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
                                 MagneticRadius = -MIN_MAGNETIC;
-                            else if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            else if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 MagneticRadius = MIN_MAGNETIC;
                             else if (float.TryParse(sPara, NumberStyles.AllowDecimalPoint| NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out tempf))
                                 MagneticRadius = (int)(tempf / 100.0 * System.Windows.SystemParameters.PrimaryScreenWidth);
@@ -1512,116 +1565,116 @@ namespace gInk
                             MagneticAngleTolerance = MagneticAngle * MagneticAngleTolRatio ;
                             break;
                         case "ERASER_ICON":
-							if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+							if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
 								EraserEnabled = false;
 							break;
 						case "POINTER_ICON":
-							if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+							if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
 								PointerEnabled = false;
                             break;
                         case "ALTTAB_POINTER":
-                            if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 AltTabPointer = true;
                             else
                                 AltTabPointer = false;
                             break;
                         case "ALTTAB_START":
-                            AltTabStart = (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON");
+                            AltTabStart = (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON");
                             break;
                         case "PEN_WIDTH_AT_SELECTION":
-                            if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+                            if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
                                 WidthAtPenSel = false;
-                            else if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            else if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 WidthAtPenSel = true;
                             break;
                         case "PEN_WIDTH_ICON":
-							if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+							if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
 								PenWidthEnabled = false;
-							else if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+							else if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
 								PenWidthEnabled = true;
 							break;
                         case "SUBTOOLSBAR_ENABLED":
-                            if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+                            if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
                                 SubToolsEnabled = false;
-                            else if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            else if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 SubToolsEnabled = true;
                             break;
                         case "SNAPSHOT_ICON":
-							if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+							if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
 								SnapEnabled = false;
 							break;
                         case "SNAPSHOT_STROKESONLY":
-                            if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+                            if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
                                 StrokesOnlySnapshot = false;
-                            else if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            else if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 StrokesOnlySnapshot = true;
                                 break;
                         case "CLOSE_ON_SNAP":
-							if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+							if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
 								CloseOnSnap = "false";
-							else if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+							else if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
 								CloseOnSnap = "true";
-							else if (sPara.ToUpper() == "BLANKONLY")
+							else if (sPara.ToUpperInvariant() == "BLANKONLY")
 								CloseOnSnap = "blankonly";
 							break;
 						case "ALWAYS_HIDE_TOOLBAR":
-							if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+							if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
 								AlwaysHideToolbar = true;
 							break;
                         case "TOOLBAR_DOCKED_AT_OPEN":
-                            if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 KeepDockedAtOpen = true;                           
 							break;
                         case "TOOLBAR_UNDOCKED_AT_POINTER":
-                            KeepUnDockedAtPointer = (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON");
+                            KeepUnDockedAtPointer = (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON");
                             break;
                         case "UNDO_ICON":
-							if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+							if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
 								UndoEnabled = false;
 							break;
 						case "CLEAR_ICON":
-							if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+							if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
 								ClearEnabled = false;
 							break;
 						case "PAN_ICON":
-							if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+							if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
 								PanEnabled = false;
 							break;
                         case "PAGES_ICON":
-                            PagesEnabled = (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON");
+                            PagesEnabled = (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON");
                             break;
                         case "LOADSAVE_ICON":
-                            if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+                            if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
                                 LoadSaveEnabled = false;
                             break;
                         case "INKVISIBLE_ICON":
-							if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+							if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
 								InkVisibleEnabled = false;
 							break;
 						case "ALLOW_DRAGGING_TOOLBAR":
-							if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+							if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
 								AllowDraggingToolbar = false;
 							break;
 						case "ALLOW_HOTKEY_IN_POINTER_MODE":
-							if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+							if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
 								AllowHotkeyInPointerMode = false;
 							break;
                         case "ZOOM_ICON":
-                            if (int.TryParse(sPara, out tempi)&& tempi>=0 && tempi<=3)
+                            if (TryParseConfigInt(sPara, out tempi)&& tempi>=0 && tempi<=3)
                                 ZoomEnabled  = tempi;
                             break;
                         case "COLORPICKUP_ENABLED":
-                            if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+                            if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
                                 ColorPickerEnabled = false;
-                            else if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            else if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 ColorPickerEnabled = true;
                             break;
                         case "TOOLBAR_LEFT":
-							if (int.TryParse(sPara, out tempi))
+							if (TryParseConfigInt(sPara, out tempi))
 								gpButtonsLeft = tempi;
 							break;
 						case "TOOLBAR_TOP":
-							if (int.TryParse(sPara, out tempi))
+							if (TryParseConfigInt(sPara, out tempi))
 								gpButtonsTop = tempi;
 							break;
                         case "TOOLBAR_HEIGHT":
@@ -1634,18 +1687,25 @@ namespace gInk
 							else if (sPara == "1")
 								CanvasCursor = 1;
 							break;
-						case "WINDOW_POS": // if not defined, no window else 2 to 4 integers Top,Left,[Width/Height,[Opacity]]
-							tab = sPara.Split(',');
-							if (tab.Length >= 2) { FormTop = Int32.Parse(tab[0]);FormLeft = Int32.Parse(tab[1]); };
-							if (tab.Length >= 3 ) { FormWidth = Int32.Parse(tab[2]); }
-							if (tab.Length >= 4) { FormOpacity = Int32.Parse(tab[3]); }
-							break;
+                        case "WINDOW_POS": // Top,Left,[Width,[Opacity]]
+                            tab = sPara.Split(',');
+                            int windowTop, windowLeft, windowWidth, windowOpacity;
+                            if (tab.Length >= 2 && TryParseConfigInt(tab[0], out windowTop) && TryParseConfigInt(tab[1], out windowLeft))
+                            {
+                                FormTop = windowTop;
+                                FormLeft = windowLeft;
+                                if (tab.Length >= 3 && TryParseConfigInt(tab[2], out windowWidth))
+                                    FormWidth = windowWidth;
+                                if (tab.Length >= 4 && TryParseConfigInt(tab[3], out windowOpacity))
+                                    FormOpacity = windowOpacity;
+                            }
+                            break;
                         case "INKING_AREA": // 4 integers
                             tab = sPara.Split(',');
-                            if (tab.Length <= 4)
+                            if (tab.Length == 4)
                             {
                                 int a, b, c, d;
-                                if (Int32.TryParse(tab[0], out a) && Int32.TryParse(tab[1], out b) && Int32.TryParse(tab[2], out c) && Int32.TryParse(tab[3], out d))
+                                if (TryParseConfigInt(tab[0], out a) && TryParseConfigInt(tab[1], out b) && TryParseConfigInt(tab[2], out c) && TryParseConfigInt(tab[3], out d))
                                 {
                                     if (c > 0 && d > 0) // else default value ie full screen;
                                     {
@@ -1660,34 +1720,36 @@ namespace gInk
                             tab = sPara.Split(',');
                             if (tab.Length == 4)
                             {
-                                for(int i=0; i<4; i++)
-                                    Gray1[i] = Int32.Parse(tab[i]);
+                                int[] values;
+                                if (TryParseConfigIntArray(tab, out values))
+                                    Array.Copy(values, Gray1, 4);
                             };
                             break;
                         case "GRAY_BOARD2": // if not defined, no window else 2 to 4 integers Top,Left,[Width/Height,[Opacity]]
                             tab = sPara.Split(',');
                             if (tab.Length == 4)
                             {
-                                for (int i = 0; i < 4; i++)
-                                    Gray2[i] = Int32.Parse(tab[i]);
+                                int[] values;
+                                if (TryParseConfigIntArray(tab, out values))
+                                    Array.Copy(values, Gray2, 4);
                             };
                             break;
                         case "TOOLBAR_COLOR": // if not defined, no window else 2 to 4 integers Top,Left,[Width/Height,[Opacity]]
                             tab = sPara.Split(',');
                             if (tab.Length == 4)
                             {
-                                for (int i = 0; i < 4; i++)
-                                    ToolbarBGColor[i] = Int32.Parse(tab[i]);
+                                int[] values;
+                                if (TryParseConfigIntArray(tab, out values))
+                                    Array.Copy(values, ToolbarBGColor, 4);
                             };
                             break;
                         case "SPOT_COLOR": // if not defined, no window else 2 to 4 integers Top,Left,[Width/Height,[Opacity]]
                             tab = sPara.Split(',');
                             if (tab.Length == 4)
                             {
-                                int[] sco = new int[4];
-                                for (int i = 0; i < 4; i++)
-                                    sco[i] = Int32.Parse(tab[i]);
-                                SpotLightColor = Color.FromArgb(sco[0], sco[1], sco[2], sco[3]);
+                                int[] sco;
+                                if (TryParseConfigIntArray(tab, out sco) && AreColorChannelsInRange(sco))
+                                    SpotLightColor = Color.FromArgb(sco[0], sco[1], sco[2], sco[3]);
                             };
                             break;
                         case "SPOT_RADIUS":
@@ -1697,24 +1759,23 @@ namespace gInk
                             }
                             break;
                         case "SPOT_ON_ALT":
-                            if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+                            if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
                                 SpotOnAlt  = false;
                             break;
                         case "ARROW_ON_ALT": // only in ini file
-                            DisableArrowOnAltPress = (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF");
+                            DisableArrowOnAltPress = (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF");
                             break;                        
                         case "SELECTION_COLOR":
                             tab = sPara.Split(',');
                             if (tab.Length == 4)
                             {
-                                int[] sco = new int[4];
-                                for (int i = 0; i < 4; i++)
-                                    sco[i] = Int32.Parse(tab[i]);
-                                SelectionFramePen.Color =  Color.FromArgb(sco[0], sco[1], sco[2], sco[3]);
+                                int[] sco;
+                                if (TryParseConfigIntArray(tab, out sco) && AreColorChannelsInRange(sco))
+                                    SelectionFramePen.Color = Color.FromArgb(sco[0], sco[1], sco[2], sco[3]);
                             };
                             break;
                         case "BOARDATOPENING":
-                            if (Int32.TryParse(sPara, out tempi))
+                            if (TryParseConfigInt(sPara, out tempi))
                                 BoardAtOpening  = tempi;
                             if (BoardAtOpening != 4)
                                 BoardSelected = BoardAtOpening;
@@ -1745,32 +1806,32 @@ namespace gInk
                             FFMpegCmd = sPara;
                             break;
                         case "CREATE_M3U":
-                            CreateM3U = (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON");
+                            CreateM3U = (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON");
                             break;
                         case "HOTKEY_CREATEINDEX":
                             Hotkey_CreateIndex.Parse(sPara);
                             break;
                         case "CREATE_INDEX_ON_UNDOCK":
-                            CreateIndexOnUndock = (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON");
+                            CreateIndexOnUndock = (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON");
                             break;
                         case "UNDOCK_ON_CREATE_INDEX":
-                            UndockOnIndexCreate = (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON");
+                            UndockOnIndexCreate = (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON");
                             break;
                         case "INDEX_DEFAULT":
                             IndexDefaultText = sPara;
                             break;
                         case "NOEDIT_M3U_ENTRY":
-                            NoEditM3UEntry = (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON");
+                            NoEditM3UEntry = (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON");
                             break;
                         case "RESTSERVER_URL":
                             APIRestUrl = sPara;
                             break;
                         case "IMAGESTAMP_SIZE":
-                            if (int.TryParse(sPara, out tempi))
+                            if (TryParseConfigInt(sPara, out tempi))
                                 StampSize = tempi;
                             break;
                         case "IMAGESTAMP_FILLING":
-                            if (int.TryParse(sPara, out tempi))
+                            if (TryParseConfigInt(sPara, out tempi))
                                 ImageStampFilling = tempi;
                             break;
                         case "IMAGESTAMP_FILENAMES":
@@ -1805,7 +1866,7 @@ namespace gInk
                                 foreach (string st1 in st)
                                 {
                                     string st2;
-                                    if (st1.StartsWith(".") && !Path.IsPathRooted(st1))
+                                    if (st1.StartsWith(".", StringComparison.Ordinal) && !Path.IsPathRooted(st1))
                                         st2 = Program.RunningFolder + st1;
                                     else
                                         st2 = st1;
@@ -1829,13 +1890,13 @@ namespace gInk
                             }
                             break;
                         case "TOOLBAR_DIRECTION":
-                            if (sPara.ToUpper() == "LEFT")
+                            if (sPara.ToUpperInvariant() == "LEFT")
                                 ToolbarOrientation = Orientation.toLeft;
-                            if (sPara.ToUpper() == "RIGHT")
+                            if (sPara.ToUpperInvariant() == "RIGHT")
                                 ToolbarOrientation = Orientation.toRight;
-                            if (sPara.ToUpper() == "UP")
+                            if (sPara.ToUpperInvariant() == "UP")
                                 ToolbarOrientation = Orientation.toUp;
-                            if (sPara.ToUpper() == "DOWN")
+                            if (sPara.ToUpperInvariant() == "DOWN")
                                 ToolbarOrientation = Orientation.toDown;
                             break;
                         case "FADING_TIME":
@@ -1843,50 +1904,55 @@ namespace gInk
                                 TimeBeforeFading = (tempf>=0.0?tempf:0.0f);
                             break;
                         case "FADING_DECREASE":
-                            if (Int32.TryParse(sPara.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out tempi) && tempi>0 && tempi<255)
+                            if (TryParseConfigInt(sPara, out tempi) && tempi>0 && tempi<255)
                                 DecreaseFading = (byte)tempi;                       
                             break;
                         case "ZOOM":     // Width;Height;scale(f);Continuous(Y/N)
                             if (sPara.Length == 0) break;
-                            try
+                            string[] stt = sPara.Split(';');
+                            int parsedZoomWidth, parsedZoomHeight;
+                            float parsedZoomScale;
+                            if (stt.Length >= 3 && TryParseConfigInt(stt[0], out parsedZoomWidth) &&
+                                TryParseConfigInt(stt[1], out parsedZoomHeight) &&
+                                float.TryParse(stt[2], NumberStyles.Float, CultureInfo.InvariantCulture, out parsedZoomScale) &&
+                                !float.IsNaN(parsedZoomScale) && !float.IsInfinity(parsedZoomScale))
                             {
-                                string[] stt = sPara.Split(';');
-                                Int32.TryParse(stt[0], out ZoomWidth);
-                                Int32.TryParse(stt[1], out ZoomHeight);
-                                float.TryParse(stt[2], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out ZoomScale);
-                                if (stt[3].ToUpper() == "TRUE" || stt[3] == "1" || stt[3].ToUpper() == "ON" || stt[3].ToUpper() == "Y")
-                                    ZoomContinous = true;
+                                ZoomWidth = parsedZoomWidth;
+                                ZoomHeight = parsedZoomHeight;
+                                ZoomScale = parsedZoomScale;
+                                if (stt.Length >= 4)
+                                    ZoomContinous = stt[3].Equals("TRUE", StringComparison.OrdinalIgnoreCase) || stt[3] == "1" ||
+                                        stt[3].Equals("ON", StringComparison.OrdinalIgnoreCase) || stt[3].Equals("Y", StringComparison.OrdinalIgnoreCase);
                             }
-                            catch { }
                             break;
                         case "INVERSE_MOUSEWHEEL_CONTROL":
-                            InverseMousewheel = (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON");
+                            InverseMousewheel = (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON");
                             break;
                         case "SNAP_IN_POINTER_HOLD_KEY": //directly the int value; expected to be in hotkey.ini
-                            if (Int32.TryParse(sPara, out tempi))
+                            if (TryParseConfigInt(sPara, out tempi))
                                 SnapInPointerHoldKey=(SnapInPointerKeys)tempi;
                             break;
                         case "SNAP_IN_POINTER_PRESSTWICE_KEY": //directly the int value; expected to be in hotkey.ini
-                            if (Int32.TryParse(sPara, out tempi))
+                            if (TryParseConfigInt(sPara, out tempi))
                                 SnapInPointerPressTwiceKey = (SnapInPointerKeys)tempi;
                             break;
 
                         case "MEASURES_ENABLED":
-                            if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 MeasureEnabled = true;
-                            else if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+                            else if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
                                 MeasureEnabled  = false;
                             break;
                         case "MEASURE_WHILE_DRAWING":
-                            if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 MeasureWhileDrawing = true;
-                            else if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+                            else if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
                                 MeasureWhileDrawing = false;
                             break;
                         case "MEASURE_SAVE_SCALE":
-                            if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 Measure_Save_Scale = true;
-                            else if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+                            else if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
                                 Measure_Save_Scale = false;                            
                             break;
                         case "MEASURE_LEN_SCALE":
@@ -1894,22 +1960,22 @@ namespace gInk
                                 Measure2Scale = tempd;
                             break;
                         case "MEASURE_LEN_DECIMALS":
-                            if (Int32.TryParse(sPara, out tempi))
+                            if (TryParseConfigInt(sPara, out tempi))
                                 Measure2Digits = tempi;
                             break;
                         case "MEASURE_LEN_UNIT":                            
                             Measure2Unit = sPara;
                             break;
                         case "MEASURE_ANGLE_DIR":
-                            if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 MeasureAnglCounterClockwise = true;
-                            else if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+                            else if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
                                 MeasureAnglCounterClockwise = false;
                             break;
                         case "SWAP_SNAPSHOT_BEHAVIORS":
-                            if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 SwapSnapsBehaviors = true;
-                            else if (sPara.ToUpper() == "FALSE" || sPara == "0" || sPara.ToUpper() == "OFF")
+                            else if (sPara.ToUpperInvariant() == "FALSE" || sPara == "0" || sPara.ToUpperInvariant() == "OFF")
                                 SwapSnapsBehaviors = false;
                             break;                            
                         // Those parameters are for init only : there is no write to file
@@ -1926,24 +1992,32 @@ namespace gInk
                                 PenWidthThick = tempf;
                             break;
                         case "DIRECTX":
-                            DirectX = (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON");
+                            DirectX = (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON");
                             break;
                         case "WINDOWMODE_UNSELECTED":
                             tab = sPara.Split(',');
                             if (tab.Length == 4)
-                                WindowModeBorderUnselected = Color.FromArgb(int.Parse(tab[0]), int.Parse(tab[1]), int.Parse(tab[2]), int.Parse(tab[3]));
+                            {
+                                int[] channels;
+                                if (TryParseConfigIntArray(tab, out channels) && AreColorChannelsInRange(channels))
+                                    WindowModeBorderUnselected = Color.FromArgb(channels[0], channels[1], channels[2], channels[3]);
+                            }
                             break;
                         case "WINDOWMODE_SELECTED":
                             tab = sPara.Split(',');
                             if (tab.Length == 4)
-                                WindowModeBorderSelected = Color.FromArgb(int.Parse(tab[0]), int.Parse(tab[1]), int.Parse(tab[2]), int.Parse(tab[3]));
+                            {
+                                int[] channels;
+                                if (TryParseConfigIntArray(tab, out channels) && AreColorChannelsInRange(channels))
+                                    WindowModeBorderSelected = Color.FromArgb(channels[0], channels[1], channels[2], channels[3]);
+                            }
                             break;
                         case "ERASE_ON_FOCUSLOST":
-                            if (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON")
+                            if (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON")
                                 EraseOnLoosingFocus = true;
                             break;
                         case "INIT_AT_EACH_UNFOLD":
-                            ReinitForms = (sPara.ToUpper() == "TRUE" || sPara == "1" || sPara.ToUpper() == "ON");
+                            ReinitForms = (sPara.ToUpperInvariant() == "TRUE" || sPara == "1" || sPara.ToUpperInvariant() == "ON");
                             break;
                     }
                 }
@@ -1956,10 +2030,10 @@ namespace gInk
             if (sPara.Length == 0)
                 sPara = "";
             string[] lst = sPara.Split(';');
-            try { ImgStamp.X = int.Parse(lst[1]); }
+            try { ImgStamp.X = Int32.Parse(lst[1], NumberStyles.Integer, CultureInfo.InvariantCulture); }
                 catch { ImgStamp.X = -1; }
             ImgStamp.Wstored = ImgStamp.X;
-            try { ImgStamp.Y = int.Parse(lst[2]); }
+            try { ImgStamp.Y = Int32.Parse(lst[2], NumberStyles.Integer, CultureInfo.InvariantCulture); }
                 catch { ImgStamp.Y = -1; }
             ImgStamp.Hstored = ImgStamp.Y;
             try
@@ -1997,7 +2071,7 @@ namespace gInk
             sPara = lst[0];
             if (!Path.IsPathRooted(sPara))
                 sPara = Program.RunningFolder + sPara;
-            sPara = sPara.Replace('\\', '/').ToLower();
+            sPara = sPara.Replace('\\', '/');
             if (!ContainsInsensitive(StampFileNames, sPara))
                 StampFileNames.Insert(StampFileNames.Count, sPara);
             ImgStamp.ImageStamp = sPara;
@@ -2053,45 +2127,45 @@ namespace gInk
 				)
 				{
 					sNameO = sLine.Substring(0, sLine.IndexOf("="));
-					sName = sNameO.Trim().ToUpper();
+				sName = sNameO.Trim().ToUpperInvariant();
 
-					if (sName.StartsWith("PEN"))
+					if (sName.StartsWith("PEN", StringComparison.Ordinal))
 					{
                         int penid = GetPenNumber(sName);
-						if (penid >= 0)
+						if (penid >= 0 && penid < PenAttr.Length && penid < PenEnabled.Length && penid < Hotkey_Pens.Length)
 						{
-                            if (sName.EndsWith("_ENABLED"))
+                            if (sName.EndsWith("_ENABLED", StringComparison.Ordinal))
                             {
                                 if (PenEnabled[penid])
                                     sPara = "True";
                                 else
                                     sPara = "False";
                             }
-                            else if (sName.EndsWith("_RED"))
+                            else if (sName.EndsWith("_RED", StringComparison.Ordinal))
                             {
-                                sPara = PenAttr[penid].Color.R.ToString();
+                                sPara = PenAttr[penid].Color.R.ToString(CultureInfo.InvariantCulture);
                             }
-                            else if (sName.EndsWith("_GREEN"))
+                            else if (sName.EndsWith("_GREEN", StringComparison.Ordinal))
                             {
-                                sPara = PenAttr[penid].Color.G.ToString();
+                                sPara = PenAttr[penid].Color.G.ToString(CultureInfo.InvariantCulture);
                             }
-                            else if (sName.EndsWith("_BLUE"))
+                            else if (sName.EndsWith("_BLUE", StringComparison.Ordinal))
                             {
-                                sPara = PenAttr[penid].Color.B.ToString();
+                                sPara = PenAttr[penid].Color.B.ToString(CultureInfo.InvariantCulture);
                             }
-                            else if (sName.EndsWith("_ALPHA"))
+                            else if (sName.EndsWith("_ALPHA", StringComparison.Ordinal))
                             {
-                                sPara = (255 - PenAttr[penid].Transparency).ToString();
+                                sPara = (255 - PenAttr[penid].Transparency).ToString(CultureInfo.InvariantCulture);
                             }
-                            else if (sName.EndsWith("_WIDTH"))
+                            else if (sName.EndsWith("_WIDTH", StringComparison.Ordinal))
                             {
-                                sPara = ((int)PenAttr[penid].Width).ToString();
+                                sPara = ((int)PenAttr[penid].Width).ToString(CultureInfo.InvariantCulture);
                             }
-                            else if (sName.EndsWith("_LINESTYLE"))
+                            else if (sName.EndsWith("_LINESTYLE", StringComparison.Ordinal))
                             {
                                 sPara = LineStyleToString(PenAttr[penid].ExtendedProperties);
                             }
-                            else if (sName.EndsWith("_FADING"))
+                            else if (sName.EndsWith("_FADING", StringComparison.Ordinal))
                             {
                                 if (PenAttr[penid].ExtendedProperties.Contains(FADING_PEN))
                                 {
@@ -2099,13 +2173,13 @@ namespace gInk
                                     if (f == TimeBeforeFading)
                                         sPara = "Y";
                                     else
-                                        sPara = f.ToString();
+                                        sPara = f.ToString(CultureInfo.InvariantCulture);
 
                                 }
                                 else
                                     sPara = "N";
                             }
-                            else if (sName.EndsWith("_HOTKEY"))
+                            else if (sName.EndsWith("_HOTKEY", StringComparison.Ordinal))
                             {
                                 sPara = Hotkey_Pens[penid].ToStringInvariant();
                             }
@@ -2264,7 +2338,7 @@ namespace gInk
                             sPara = PensOnTwoLines? "True" : "False";
                             break;
                         case "PENWIDTH_DELTA":
-                            sPara = PenWidth_Delta.ToString();
+                            sPara = PenWidth_Delta.ToString(CultureInfo.InvariantCulture);
                             break;
 
                         case "WHITE_TRAY_ICON":
@@ -2307,7 +2381,7 @@ namespace gInk
                             sPara = TextFont+","+(TextItalic?"True":"False")+","+ (TextBold ? "True" : "False")+","+(TextSize / System.Windows.SystemParameters.PrimaryScreenWidth *100.0).ToString(CultureInfo.InvariantCulture);
                             break;
                         case "TEXT_BACKGROUND":
-                            sPara = TextBackground.ToString();
+                            sPara = TextBackground.ToString(CultureInfo.InvariantCulture);
                             break;
                         case "TEXT_DEFAULT_COLOR":
                             if (DefaultFontColor == OriginalDefFontColor)  // to Prevent to Overwrite
@@ -2339,7 +2413,7 @@ namespace gInk
                             break;
                         */
                         case "MAGNETIC_ANGLE":
-                            sPara = MagneticAngle.ToString();
+                            sPara = MagneticAngle.ToString(CultureInfo.InvariantCulture);
                             break;
                         case "ERASER_ICON":
 							if (EraserEnabled)
@@ -2425,7 +2499,7 @@ namespace gInk
                                 sPara = "False";
                             break;
                         case "ZOOM_ICON":
-                            sPara = ZoomEnabled.ToString();
+                            sPara = ZoomEnabled.ToString(CultureInfo.InvariantCulture);
                             break;
                         case "COLORPICKUP_ENABLED":
                             sPara = ColorPickerEnabled.ToString();
@@ -2446,37 +2520,37 @@ namespace gInk
 								sPara = "False";
 							break;
 						case "TOOLBAR_LEFT":
-							sPara = gpButtonsLeft.ToString();
+							sPara = gpButtonsLeft.ToString(CultureInfo.InvariantCulture);
 							break;
 						case "TOOLBAR_TOP":
-							sPara = gpButtonsTop.ToString();
+							sPara = gpButtonsTop.ToString(CultureInfo.InvariantCulture);
 							break;
 						case "TOOLBAR_HEIGHT":
 							sPara = ToolbarHeight.ToString(CultureInfo.InvariantCulture);
 							break;
 						case "CANVAS_CURSOR":
-							sPara = CanvasCursor.ToString();
+							sPara = CanvasCursor.ToString(CultureInfo.InvariantCulture);
 							break;
                         case "WINDOW_POS": // if not defined, no window else 2 to 4 integers Top,Left,[Width/Height,[Opacity]]
-                            sPara = FormTop.ToString() + "," + FormLeft.ToString() + "," + FormWidth.ToString() + "," + FormOpacity.ToString();
+                            sPara = FormTop.ToString(CultureInfo.InvariantCulture) + "," + FormLeft.ToString(CultureInfo.InvariantCulture) + "," + FormWidth.ToString(CultureInfo.InvariantCulture) + "," + FormOpacity.ToString(CultureInfo.InvariantCulture);
                             break;
                         case "GRAYBOARD1": 
-                            sPara = Gray1[0].ToString() + "," + Gray1[1].ToString() + "," + Gray1[2].ToString() + "," + Gray1[3].ToString();
+                            sPara = Gray1[0].ToString(CultureInfo.InvariantCulture) + "," + Gray1[1].ToString(CultureInfo.InvariantCulture) + "," + Gray1[2].ToString(CultureInfo.InvariantCulture) + "," + Gray1[3].ToString(CultureInfo.InvariantCulture);
                             break;
                         case "INKING_AREA": // 4 integers
                             if (WindowRect.Width <= 0 || WindowRect.Height <= 0)
                                 sPara = "-1,-1,-1,-1";
                             else
-                                sPara = WindowRect.Left.ToString() + "," + WindowRect.Top.ToString() + "," + WindowRect.Width.ToString() + "," + WindowRect.Height.ToString();
+                                sPara = WindowRect.Left.ToString(CultureInfo.InvariantCulture) + "," + WindowRect.Top.ToString(CultureInfo.InvariantCulture) + "," + WindowRect.Width.ToString(CultureInfo.InvariantCulture) + "," + WindowRect.Height.ToString(CultureInfo.InvariantCulture);
                             break;
                         case "GRAYBOARD2":
-                            sPara = Gray2[0].ToString() + "," + Gray2[1].ToString() + "," + Gray2[2].ToString() + "," + Gray2[3].ToString();
+                            sPara = Gray2[0].ToString(CultureInfo.InvariantCulture) + "," + Gray2[1].ToString(CultureInfo.InvariantCulture) + "," + Gray2[2].ToString(CultureInfo.InvariantCulture) + "," + Gray2[3].ToString(CultureInfo.InvariantCulture);
                             break;
                         case "TOOLBAR_COLOR":
-                            sPara = ToolbarBGColor[0].ToString() + "," + ToolbarBGColor[1].ToString() + "," + ToolbarBGColor[2].ToString() + "," + ToolbarBGColor[3].ToString();
+                            sPara = ToolbarBGColor[0].ToString(CultureInfo.InvariantCulture) + "," + ToolbarBGColor[1].ToString(CultureInfo.InvariantCulture) + "," + ToolbarBGColor[2].ToString(CultureInfo.InvariantCulture) + "," + ToolbarBGColor[3].ToString(CultureInfo.InvariantCulture);
                             break;
                         case "SPOT_COLOR": // if not defined, no window else 2 to 4 integers Top,Left,[Width/Height,[Opacity]]
-                            sPara = SpotLightColor.A.ToString() + "," + SpotLightColor.R.ToString() + "," + SpotLightColor.G.ToString() + "," + SpotLightColor.B.ToString();
+                            sPara = SpotLightColor.A.ToString(CultureInfo.InvariantCulture) + "," + SpotLightColor.R.ToString(CultureInfo.InvariantCulture) + "," + SpotLightColor.G.ToString(CultureInfo.InvariantCulture) + "," + SpotLightColor.B.ToString(CultureInfo.InvariantCulture);
                             break;
                         case "SPOT_RADIUS":
                             sPara = ((1.0*SpotLightRadius) / System.Windows.SystemParameters.PrimaryScreenWidth * 100.0).ToString(CultureInfo.InvariantCulture);
@@ -2485,7 +2559,7 @@ namespace gInk
                             sPara = SpotOnAlt ? "True" : "False";
                             break;
                         case "BOARDATOPENING":
-                            sPara = BoardAtOpening.ToString();
+                            sPara = BoardAtOpening.ToString(CultureInfo.InvariantCulture);
                             break;
                         case "VIDEO_RECORD_MODE":
                             sPara = VideoRecordMode.ToString();
@@ -2524,10 +2598,10 @@ namespace gInk
                             sPara = APIRestUrl;
                             break;
                         case "IMAGESTAMP_SIZE":
-                            sPara = StampSize.ToString();
+                            sPara = StampSize.ToString(CultureInfo.InvariantCulture);
                             break;
                         case "IMAGESTAMP_FILLING":
-                            sPara = ImageStampFilling.ToString();
+                            sPara = ImageStampFilling.ToString(CultureInfo.InvariantCulture);
                             break;
                         case "IMAGESTAMP_FILENAMES":
                             if (!StampFileNamesAlreadyFilled)
@@ -2554,15 +2628,15 @@ namespace gInk
                                 sPara = " ";
                             break;
                         case "IMAGESTAMP1":
-                            sPara = MakeRelativePath(Program.RunningFolder, ImageStamp1.ImageStamp).Replace('\\', '/') + ";" + ImageStamp1.Wstored.ToString() + ";" + ImageStamp1.Hstored.ToString() + ";" 
+                            sPara = MakeRelativePath(Program.RunningFolder, ImageStamp1.ImageStamp).Replace('\\', '/') + ";" + ImageStamp1.Wstored.ToString(CultureInfo.InvariantCulture) + ";" + ImageStamp1.Hstored.ToString(CultureInfo.InvariantCulture) + ";"
                                                         + Fill2Str(ImageStamp1.Filling) + ";" + (ImageStamp1.PatternLine ? "Line;"+ImageStamp1.Distance.ToString(CultureInfo.InvariantCulture) : "Point");
                             break;
                         case "IMAGESTAMP2":
-                            sPara = MakeRelativePath(Program.RunningFolder, ImageStamp2.ImageStamp).Replace('\\', '/') + ";" + ImageStamp2.Wstored.ToString() + ";" + ImageStamp2.Hstored.ToString() + ";" 
+                            sPara = MakeRelativePath(Program.RunningFolder, ImageStamp2.ImageStamp).Replace('\\', '/') + ";" + ImageStamp2.Wstored.ToString(CultureInfo.InvariantCulture) + ";" + ImageStamp2.Hstored.ToString(CultureInfo.InvariantCulture) + ";"
                                                         + Fill2Str(ImageStamp2.Filling) + ";" + (ImageStamp2.PatternLine ? "Line;" + ImageStamp2.Distance.ToString(CultureInfo.InvariantCulture) : "Point");
                             break;
                         case "IMAGESTAMP3":
-                            sPara = MakeRelativePath(Program.RunningFolder, ImageStamp3.ImageStamp).Replace('\\', '/') + ";" + ImageStamp3.Wstored.ToString() + ";" + ImageStamp3.Hstored.ToString() + ";" 
+                            sPara = MakeRelativePath(Program.RunningFolder, ImageStamp3.ImageStamp).Replace('\\', '/') + ";" + ImageStamp3.Wstored.ToString(CultureInfo.InvariantCulture) + ";" + ImageStamp3.Hstored.ToString(CultureInfo.InvariantCulture) + ";"
                                                         + Fill2Str(ImageStamp3.Filling) + ";" + (ImageStamp3.PatternLine ? "Line;" + ImageStamp3.Distance.ToString(CultureInfo.InvariantCulture) : "Point");
                             break;
                         case "ARROW_HEAD":
@@ -2624,19 +2698,19 @@ namespace gInk
                                 sPara = "Down";
                             break;
                         case "FADING_TIME":
-                            sPara = TimeBeforeFading.ToString();
+                            sPara = TimeBeforeFading.ToString(CultureInfo.InvariantCulture);
                             break;
                         case "ZOOM":     // Width;Height;scale(f);Continuous(Y/N)
-                            sPara = ZoomWidth.ToString() + ";" + ZoomHeight.ToString() + ";" + ZoomScale.ToString() + ";" + (ZoomContinous ? "Y" : "N");
+                            sPara = ZoomWidth.ToString(CultureInfo.InvariantCulture) + ";" + ZoomHeight.ToString(CultureInfo.InvariantCulture) + ";" + ZoomScale.ToString(CultureInfo.InvariantCulture) + ";" + (ZoomContinous ? "Y" : "N");
                             break;
                         case "INVERSE_MOUSEWHEEL_CONTROL":
                             sPara = InverseMousewheel ? "True" : "False";
                             break;
                         case "SNAP_IN_POINTER_HOLD_KEY": //directly the int value; expected to be in hotkey.ini
-                            sPara = ((int)SnapInPointerHoldKey).ToString();
+                            sPara = ((int)SnapInPointerHoldKey).ToString(CultureInfo.InvariantCulture);
                             break;
                         case "SNAP_IN_POINTER_PRESSTWICE_KEY": //directly the int value; expected to be in hotkey.ini
-                            sPara = ((int)SnapInPointerPressTwiceKey).ToString();
+                            sPara = ((int)SnapInPointerPressTwiceKey).ToString(CultureInfo.InvariantCulture);
                             break;
                         case "MEASURES_ENABLED":
                             sPara = MeasureEnabled ? "True" : "False";
@@ -2651,7 +2725,7 @@ namespace gInk
                             sPara = Measure2Scale.ToString(CultureInfo.InvariantCulture);
                             break;
                         case "MEASURE_LEN_DECIMALS":
-                            sPara = Measure2Digits.ToString();
+                            sPara = Measure2Digits.ToString(CultureInfo.InvariantCulture);
                             break;
                         case "MEASURE_LEN_UNIT":
                             sPara = Measure2Unit;
@@ -2687,7 +2761,7 @@ namespace gInk
             string appending = "";
             foreach(String st in NewConfig.Split('\n')) {
                 String st1=st.TrimStart(' ', '\r', '\t');
-                if (st1 == "" || st1.StartsWith("#") || st1.StartsWith("-") || st1.StartsWith("["))
+                if (st1 == "" || st1.StartsWith("#", StringComparison.Ordinal) || st1.StartsWith("-", StringComparison.Ordinal) || st1.StartsWith("[", StringComparison.Ordinal))
                     continue;
                 string key = st.Split('=')[0].Trim(' ', '\r', '\t');
                 if (!Regex.Match(OldConfig,@"\n\s*"+key+@"\s*=").Success)
@@ -2807,7 +2881,7 @@ public int PixelToHiMetric(double pi)
             Uri relativeUri = fromUri.MakeRelativeUri(toUri);
             String relativePath = Uri.UnescapeDataString(relativeUri.ToString());
 
-            if (toUri.Scheme.Equals("file", StringComparison.InvariantCultureIgnoreCase))
+            if (toUri.Scheme.Equals("file", StringComparison.OrdinalIgnoreCase))
             {
                 relativePath = relativePath.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
             }
@@ -2844,7 +2918,7 @@ public int PixelToHiMetric(double pi)
 
         public DashStyle LineStyleFromString(string s)
         {
-            switch (s.ToUpper())
+            switch (s.ToUpperInvariant())
             {
                 case "STROKE":
                     return DashStyle.Custom;
@@ -2869,7 +2943,7 @@ public int PixelToHiMetric(double pi)
                 u = 0xFF;
             String st;
 
-            switch (s.ToUpper())
+            switch (s.ToUpperInvariant())
             {
                 case "STROKE":
                     st = "Solid";
@@ -2908,7 +2982,7 @@ public int PixelToHiMetric(double pi)
         public bool ContainsInsensitive(StringCollection Arr, string key)
         {
             foreach (string s in Arr)
-                if (s.Equals(key, StringComparison.InvariantCultureIgnoreCase))
+                if (s.Equals(key, StringComparison.OrdinalIgnoreCase))
                     return true;
             return false;
         }

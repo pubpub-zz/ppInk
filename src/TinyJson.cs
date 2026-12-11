@@ -150,7 +150,7 @@ namespace gInk // used to be TinyJson
                         if (json[i + 1] == 'u' && i + 5 < json.Length - 1)
                         {
                             UInt32 c = 0;
-                            if (UInt32.TryParse(json.Substring(i + 2, 4), System.Globalization.NumberStyles.AllowHexSpecifier, null, out c))
+                            if (UInt32.TryParse(json.Substring(i + 2, 4), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out c))
                             {
                                 parseStringBuilder.Append((char)c);
                                 i += 5;
@@ -303,7 +303,7 @@ namespace gInk // used to be TinyJson
                 else
                 {
                     int result;
-                    int.TryParse(json, out result);
+                    int.TryParse(json, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out result);
                     return result;
                 }
             }

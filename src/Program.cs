@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Reflection;
+using System.Globalization;
 
 namespace gInk
 {
@@ -45,7 +46,6 @@ namespace gInk
 		{
             // force loading of local DLL 
             Console.WriteLine("version " + Assembly.GetExecutingAssembly().GetName().Version.ToString() + " built on " + Build.Timestamp);
-            Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("en-US");  // This ensure proper String processing whatever Operating Language
             AppDomain customDomain = AppDomain.CreateDomain("IsolatedDomain", null, new AppDomainSetup
             {
                 ApplicationBase = AppDomain.CurrentDomain.BaseDirectory,
@@ -57,7 +57,7 @@ namespace gInk
             customDomain.AssemblyResolve += (sender, _args) =>
             {
                 Console.WriteLine("!!!!!!!"+_args.Name);
-                if (_args.Name.StartsWith("Microsoft.Ink,"))
+                if (_args.Name.StartsWith("Microsoft.Ink,", StringComparison.Ordinal))
                 {
                     string localPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "microsoft.ink.dll");
                     Console.WriteLine("try to force local loading of microsoft.ink");
@@ -83,7 +83,7 @@ namespace gInk
 
             ProgramFolder = AppDomain.CurrentDomain.BaseDirectory;
             ProgramFolder = ProgramFolder.Replace("/", "\\");
-            if (!ProgramFolder.EndsWith("\\"))
+            if (!ProgramFolder.EndsWith("\\", StringComparison.Ordinal))
                 ProgramFolder += "\\";
 
             RunningFolder = ProgramFolder;
@@ -117,13 +117,13 @@ namespace gInk
 			Application.SetCompatibleTextRenderingDefault(false);
 
             DateTime n = DateTime.Now;
-            Environment.SetEnvironmentVariable("YYYY", n.Year.ToString("0000"));
-            Environment.SetEnvironmentVariable("YY", (n.Year % 100).ToString("00"));
-            Environment.SetEnvironmentVariable("MM", n.Month.ToString("00"));
-            Environment.SetEnvironmentVariable("DD", n.Day.ToString("00"));
-            Environment.SetEnvironmentVariable("H", n.Hour.ToString("00"));
-            Environment.SetEnvironmentVariable("M", n.Month.ToString("00"));
-            Environment.SetEnvironmentVariable("S", n.Second.ToString("00"));
+            Environment.SetEnvironmentVariable("YYYY", n.Year.ToString("0000", CultureInfo.InvariantCulture));
+            Environment.SetEnvironmentVariable("YY", (n.Year % 100).ToString("00", CultureInfo.InvariantCulture));
+            Environment.SetEnvironmentVariable("MM", n.Month.ToString("00", CultureInfo.InvariantCulture));
+            Environment.SetEnvironmentVariable("DD", n.Day.ToString("00", CultureInfo.InvariantCulture));
+            Environment.SetEnvironmentVariable("H", n.Hour.ToString("00", CultureInfo.InvariantCulture));
+            Environment.SetEnvironmentVariable("M", n.Month.ToString("00", CultureInfo.InvariantCulture));
+            Environment.SetEnvironmentVariable("S", n.Second.ToString("00", CultureInfo.InvariantCulture));
 
             frm = new CallForm(new Root());
             //frm.Root = new Root();
@@ -169,7 +169,7 @@ namespace gInk
                 if (runningFolder == programFolder || runningFolder == "$")
                     runningFolder = "%APPDATA%" + "\\ppInk\\";
                 runningFolder = Environment.ExpandEnvironmentVariables(runningFolder);
-                if (!runningFolder.EndsWith("\\"))
+                if (!runningFolder.EndsWith("\\", StringComparison.Ordinal))
                     runningFolder += "\\";
                 if (!File.Exists(runningFolder+"files_copied"))
                 {
@@ -178,9 +178,9 @@ namespace gInk
                     foreach (string f in Directory.GetFiles(programFolder, "*.*", SearchOption.AllDirectories))
                     {
                         string f1 = f.Replace(programFolder, runningFolder);
-                        if (INI_FILES.Contains(Path.GetFileName(f).ToUpper()) && File.Exists(f1))
+                        if (INI_FILES.Contains(Path.GetFileName(f).ToUpperInvariant()) && File.Exists(f1))
                             continue;
-                        if(!NON_COPY_EXTS.Contains(Path.GetExtension(f).ToUpper()))
+                        if(!NON_COPY_EXTS.Contains(Path.GetExtension(f).ToUpperInvariant()))
                         {
                             Directory.CreateDirectory(Path.GetDirectoryName(f1));
                             File.Copy(f, f1, true);

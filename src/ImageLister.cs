@@ -64,9 +64,10 @@ namespace gInk
                 {
                     LoadImage(Root.StampFileNames[i]);
                 }
-                catch //(Exception ex)
+                catch (Exception ex)
                 {
-                    MessageBox.Show("Error Loading ClipArt image:\n" + Root.StampFileNames[i], "ppInk", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Console.Error.WriteLine("ClipArt load failed: " + Root.StampFileNames[i] + Environment.NewLine + ex);
+                    MessageBox.Show("Error Loading ClipArt image:\n" + Root.StampFileNames[i] + "\n" + ex.Message, "ppInk", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
             ImageListViewer.LargeImageList.ImageSize = new Size(Root.StampSize, Root.StampSize);
@@ -174,18 +175,20 @@ namespace gInk
             string fn = fns[0];
             string fn1 = Path.GetFileNameWithoutExtension(fn);
             // fn2 is required as Windows file system is case insensitive and some names are typed manually in config.ini file
-            string fn2 = fn.Replace('\\','/').ToLower();
+            string fn2 = fn.Replace('\\','/').ToLowerInvariant();
             bool fnd = false;
             float scale = 1.0f;
             if (fns.Length == 2 && float.TryParse(fns[1].Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out scale)) { ; };
             foreach(ListViewItem it in ImageListViewer.Items)
             {
-                fnd = it.ImageKey.Equals(fn2);
+                fnd = it.ImageKey.Equals(fn2, StringComparison.OrdinalIgnoreCase);
                 if (fnd) break;
             }
             if (!fnd)//ImageListViewer.Items.ContainsKey(fn2))
             {
-                ImageListViewer.Items.Add(new ListViewItem(fn1, fn2));
+                ListViewItem imageItem = new ListViewItem(fn1, fn2);
+                imageItem.Tag = fn;
+                ImageListViewer.Items.Add(imageItem);
                 ApngImage img = new ApngImage(fn);
                 img.DefaultImage._image.Tag = (int)(img.DefaultImage._image.Width * scale) * 10000 + (int)(img.DefaultImage._image.Height * scale);
                 if(!ImageListViewer.LargeImageList.Images.ContainsKey(fn2))
@@ -219,7 +222,9 @@ namespace gInk
         {
             try
             {
-                ImageStamp = ImageListViewer.SelectedItems[0].ImageKey;
+                ListViewItem selectedItem = ImageListViewer.SelectedItems[0];
+                ImageStamp = (string)selectedItem.Tag;
+                string imageKey = selectedItem.ImageKey;
                 ImageStampFilling = Array.IndexOf(Root.Local.ListFillingsText.Split(';'), FillingCombo.Text) - 1;
                 if (ImageStampFilling == Root.Local.LineOfPatternsListPos-1)
                 {
@@ -229,8 +234,9 @@ namespace gInk
                 else
                     PutClipartOnLine = false;
 
-                ImgSizeX = ImgSizes[ImageListViewer.LargeImageList.Images.IndexOfKey(ImageStamp)].X;
-                ImgSizeY = ImgSizes[ImageListViewer.LargeImageList.Images.IndexOfKey(ImageStamp)].Y;
+                int imageIndex = ImageListViewer.LargeImageList.Images.IndexOfKey(imageKey);
+                ImgSizeX = ImgSizes[imageIndex].X;
+                ImgSizeY = ImgSizes[imageIndex].Y;
                 DialogResult = DialogResult.OK;
                 
                 if(AutoCloseCb.Checked)
